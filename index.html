@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Claude Reset Timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --bg-card: #12121a;
+    --bg-card-hover: #1a1a26;
+    --text: #e8e8f0;
+    --text-dim: #6b6b80;
+    --text-muted: #44445a;
+    --accent: #c084fc;
+    --accent-glow: rgba(192, 132, 252, 0.3);
+    --accent-dim: rgba(192, 132, 252, 0.1);
+    --border: rgba(255, 255, 255, 0.06);
+    --success: #4ade80;
+    --warning: #fbbf24;
+    --danger: #f87171;
+    --ring: #c084fc;
+    --radius: 16px;
+    --transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  [data-theme="light"] {
+    --bg: #f5f3ff;
+    --bg-card: #ffffff;
+    --bg-card-hover: #faf8ff;
+    --text: #1a1a2e;
+    --text-dim: #6b6b80;
+    --text-muted: #a0a0b4;
+    --accent: #8b5cf6;
+    --accent-glow: rgba(139, 92, 246, 0.2);
+    --accent-dim: rgba(139, 92, 246, 0.08);
+    --border: rgba(0, 0, 0, 0.08);
+    --ring: #8b5cf6;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+    transition: background var(--transition), color var(--transition);
+    overflow-x: hidden;
+  }
+
+  /* Ambient background glow */
+  body::before {
+    content: '';
+    position: fixed;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(ellipse at 50% 30%, var(--accent-dim) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 28px;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .header h1 {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  .header .subtitle {
+    font-size: 0.82rem;
+    color: var(--text-dim);
+    font-weight: 300;
+  }
+
+  /* Controls row */
+  .controls {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 8px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all var(--transition);
+    letter-spacing: 0.02em;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .btn:hover, .btn:active {
+    background: var(--bg-card-hover);
+    color: var(--text);
+    border-color: var(--accent);
+    box-shadow: 0 0 20px var(--accent-glow);
+  }
+
+  .btn.active {
+    background: var(--accent-dim);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  /* Main display card */
+  .card {
+    width: 100%;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 36px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.5;
+  }
+
+  /* Circular progress */
+  .circle-wrap {
+    position: relative;
+    width: 220px;
+    height: 220px;
+  }
+
+  .circle-wrap svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .circle-bg {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 8;
+  }
+
+  .circle-progress {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.5s ease;
+    filter: drop-shadow(0 0 8px var(--accent-glow));
+  }
+
+  .circle-center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .pct-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 2.8rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--text);
+  }
+
+  .pct-symbol {
+    font-size: 1.4rem;
+    font-weight: 400;
+    color: var(--text-dim);
+  }
+
+  .pct-label {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-weight: 600;
+  }
+
+  /* Bar progress */
+  .bar-wrap {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    align-items: center;
+  }
+
+  .bar-pct {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 3.2rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .bar-pct .pct-symbol {
+    font-size: 1.6rem;
+  }
+
+  .bar-track {
+    width: 100%;
+    height: 20px;
+    background: var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 10px;
+    background: linear-gradient(90deg, var(--accent), #a78bfa);
+    transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    box-shadow: 0 0 16px var(--accent-glow);
+  }
+
+  .bar-fill::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.15) 50%, transparent 100%);
+    animation: shimmer 2.5s infinite;
+  }
+
+  @keyframes shimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(200%); }
+  }
+
+  .bar-label {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-weight: 600;
+  }
+
+  /* Info rows */
+  .info-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .info-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px;
+    background: var(--accent-dim);
+    border-radius: 10px;
+  }
+
+  .info-item.full { grid-column: 1 / -1; text-align: center; }
+
+  .info-label {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 600;
+  }
+
+  .info-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  /* Status indicator */
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  .status-badge .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    animation: pulse-dot 2s infinite;
+  }
+
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .status-early {
+    background: rgba(74, 222, 128, 0.1);
+    color: var(--success);
+  }
+  .status-early .dot { background: var(--success); }
+
+  .status-mid {
+    background: rgba(251, 191, 36, 0.1);
+    color: var(--warning);
+  }
+  .status-mid .dot { background: var(--warning); }
+
+  .status-late {
+    background: rgba(248, 113, 113, 0.1);
+    color: var(--danger);
+  }
+  .status-late .dot { background: var(--danger); }
+
+  /* Hidden toggle */
+  .hidden { display: none !important; }
+
+  /* Setup modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 16px;
+  }
+
+  .modal {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 32px 24px;
+    width: 100%;
+    max-width: 380px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .modal h2 {
+    font-size: 1.2rem;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .modal p {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .form-group label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .form-row {
+    display: flex;
+    gap: 10px;
+  }
+
+  select, input[type="time"] {
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.95rem;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    flex: 1;
+    outline: none;
+    transition: border-color var(--transition);
+    -webkit-appearance: none;
+  }
+
+  select:focus, input[type="time"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-dim);
+  }
+
+  .btn-primary {
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 700;
+    padding: 12px 24px;
+    border-radius: 12px;
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+    transition: all var(--transition);
+    letter-spacing: 0.02em;
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 24px var(--accent-glow);
+  }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+
+  .footer a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  /* Color coding for progress */
+  .progress-green { --ring: #4ade80; }
+  .progress-yellow { --ring: #fbbf24; }
+  .progress-red { --ring: #f87171; }
+
+  .progress-green .circle-progress { stroke: #4ade80; filter: drop-shadow(0 0 8px rgba(74, 222, 128, 0.3)); }
+  .progress-yellow .circle-progress { stroke: #fbbf24; filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.3)); }
+  .progress-red .circle-progress { stroke: #f87171; filter: drop-shadow(0 0 8px rgba(248, 113, 113, 0.3)); }
+
+  .progress-green .bar-fill { background: linear-gradient(90deg, #4ade80, #22d3ee); box-shadow: 0 0 16px rgba(74, 222, 128, 0.3); }
+  .progress-yellow .bar-fill { background: linear-gradient(90deg, #fbbf24, #f59e0b); box-shadow: 0 0 16px rgba(251, 191, 36, 0.3); }
+  .progress-red .bar-fill { background: linear-gradient(90deg, #f87171, #ef4444); box-shadow: 0 0 16px rgba(248, 113, 113, 0.3); }
+
+  /* Responsive */
+  @media (max-width: 380px) {
+    .pct-value { font-size: 2.4rem; }
+    .bar-pct { font-size: 2.6rem; }
+    .circle-wrap { width: 190px; height: 190px; }
+  }
+
+  /* Smooth entrance */
+  .container {
+    animation: fadeUp 0.6s ease-out;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+
+<!-- Setup Modal -->
+<div class="modal-overlay" id="setupModal">
+  <div class="modal">
+    <h2>⏱ Set Your Reset Time</h2>
+    <p>When does your Claude weekly usage limit reset? Pick the day and time.</p>
+    <div class="form-group">
+      <label>Reset Day</label>
+      <select id="resetDay">
+        <option value="0">Sunday</option>
+        <option value="1">Monday</option>
+        <option value="2">Tuesday</option>
+        <option value="3">Wednesday</option>
+        <option value="4" selected>Thursday</option>
+        <option value="5">Friday</option>
+        <option value="6">Saturday</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Reset Time (your local time)</label>
+      <input type="time" id="resetTime" value="12:59">
+    </div>
+    <button class="btn-primary" id="saveSetup">Start Tracking</button>
+  </div>
+</div>
+
+<!-- Main App -->
+<div class="container" id="app" style="display: none;">
+  <div class="header">
+    <h1>Claude Reset</h1>
+    <div class="subtitle">Weekly usage limit countdown</div>
+  </div>
+
+  <div class="controls">
+    <button class="btn active" id="btnCircle" onclick="setView('circle')">● Circle</button>
+    <button class="btn" id="btnBar" onclick="setView('bar')">▬ Bar</button>
+    <button class="btn" id="btnTheme" onclick="toggleTheme()">☀ Light</button>
+    <button class="btn" id="btnReset" onclick="showSetup()">⟳ Change Reset</button>
+  </div>
+
+  <div class="card" id="progressCard">
+    <!-- Circle view -->
+    <div class="circle-wrap" id="circleView">
+      <svg viewBox="0 0 100 100">
+        <circle class="circle-bg" cx="50" cy="50" r="42" />
+        <circle class="circle-progress" id="circleProgress" cx="50" cy="50" r="42"
+          stroke-dasharray="263.9" stroke-dashoffset="263.9" />
+      </svg>
+      <div class="circle-center">
+        <div class="pct-value"><span id="circlePct">0</span><span class="pct-symbol">%</span></div>
+        <div class="pct-label">through week</div>
+      </div>
+    </div>
+
+    <!-- Bar view -->
+    <div class="bar-wrap hidden" id="barView">
+      <div class="bar-pct"><span id="barPct">0</span><span class="pct-symbol">%</span></div>
+      <div class="bar-track">
+        <div class="bar-fill" id="barFill" style="width: 0%"></div>
+      </div>
+      <div class="bar-label">through week</div>
+    </div>
+
+    <!-- Status badge -->
+    <div class="status-badge status-early" id="statusBadge">
+      <span class="dot"></span>
+      <span id="statusText">Fresh start</span>
+    </div>
+
+    <!-- Info grid -->
+    <div class="info-grid">
+      <div class="info-item">
+        <span class="info-label">Time Elapsed</span>
+        <span class="info-value" id="elapsed">—</span>
+      </div>
+      <div class="info-item">
+        <span class="info-label">Time Left</span>
+        <span class="info-value" id="remaining">—</span>
+      </div>
+      <div class="info-item full">
+        <span class="info-label">Next Reset</span>
+        <span class="info-value" id="nextReset">—</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    Built for the AItR crew · Not affiliated with Anthropic<br>
+    Data stays in your browser · <a href="#" onclick="showSetup(); return false;">Change settings</a>
+  </div>
+</div>
+
+<script>
+  // State
+  let config = null;
+  let currentView = 'circle';
+  let theme = 'dark';
+
+  // Load from localStorage
+  function loadConfig() {
+    const saved = localStorage.getItem('claude-reset-config');
+    if (saved) {
+      config = JSON.parse(saved);
+      return true;
+    }
+    return false;
+  }
+
+  function saveConfig() {
+    localStorage.setItem('claude-reset-config', JSON.stringify(config));
+  }
+
+  // Setup modal
+  function showSetup() {
+    document.getElementById('setupModal').style.display = 'flex';
+    if (config) {
+      document.getElementById('resetDay').value = config.day;
+      document.getElementById('resetTime').value = config.time;
+    }
+  }
+
+  function hideSetup() {
+    document.getElementById('setupModal').style.display = 'none';
+    document.getElementById('app').style.display = 'flex';
+  }
+
+  document.getElementById('saveSetup').addEventListener('click', () => {
+    const day = parseInt(document.getElementById('resetDay').value);
+    const time = document.getElementById('resetTime').value;
+    config = { day, time };
+    saveConfig();
+    hideSetup();
+    update();
+  });
+
+  // View toggle
+  function setView(view) {
+    currentView = view;
+    localStorage.setItem('claude-reset-view', view);
+    document.getElementById('circleView').classList.toggle('hidden', view !== 'circle');
+    document.getElementById('barView').classList.toggle('hidden', view !== 'bar');
+    document.getElementById('btnCircle').classList.toggle('active', view === 'circle');
+    document.getElementById('btnBar').classList.toggle('active', view === 'bar');
+    update();
+  }
+
+  // Theme toggle
+  function toggleTheme() {
+    theme = theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('claude-reset-theme', theme);
+    document.getElementById('btnTheme').textContent = theme === 'dark' ? '☀ Light' : '🌙 Dark';
+  }
+
+  // Get next reset Date object
+  function getNextReset() {
+    const [hours, minutes] = config.time.split(':').map(Number);
+    const now = new Date();
+    
+    // Find next occurrence of the reset day/time
+    let reset = new Date(now);
+    reset.setHours(hours, minutes, 0, 0);
+    
+    // Set to the correct day of week
+    const currentDay = now.getDay();
+    let daysUntil = config.day - currentDay;
+    if (daysUntil < 0) daysUntil += 7;
+    if (daysUntil === 0 && now >= reset) daysUntil = 7;
+    
+    reset.setDate(reset.getDate() + daysUntil);
+    return reset;
+  }
+
+  // Get previous reset Date object
+  function getPrevReset() {
+    const nextReset = getNextReset();
+    const prevReset = new Date(nextReset);
+    prevReset.setDate(prevReset.getDate() - 7);
+    return prevReset;
+  }
+
+  // Format duration
+  function formatDuration(ms) {
+    const totalSec = Math.floor(ms / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const hours = Math.floor((totalSec % 86400) / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    
+    if (days > 0) return `${days}d ${hours}h ${mins}m`;
+    if (hours > 0) return `${hours}h ${mins}m`;
+    return `${mins}m`;
+  }
+
+  // Format date
+  function formatDate(date) {
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const day = days[date.getDay()];
+    const h = date.getHours();
+    const m = String(date.getMinutes()).padStart(2, '0');
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const h12 = h % 12 || 12;
+    
+    const now = new Date();
+    const diffDays = Math.ceil((date - now) / 86400000);
+    
+    let prefix = day;
+    if (diffDays === 0) prefix = 'Today';
+    else if (diffDays === 1) prefix = 'Tomorrow';
+    
+    return `${prefix} at ${h12}:${m} ${ampm}`;
+  }
+
+  // Main update loop
+  function update() {
+    if (!config) return;
+
+    const now = new Date();
+    const nextReset = getNextReset();
+    const prevReset = getPrevReset();
+    
+    const totalWeek = nextReset - prevReset;
+    const elapsed = now - prevReset;
+    const remaining = nextReset - now;
+    
+    const pct = Math.min(100, Math.max(0, (elapsed / totalWeek) * 100));
+    const pctStr = pct.toFixed(1);
+    const pctInt = pctStr;
+
+    // Update percentage displays
+    document.getElementById('circlePct').textContent = pctInt;
+    document.getElementById('barPct').textContent = pctInt;
+
+    // Update circle
+    const circumference = 2 * Math.PI * 42; // ~263.9
+    const offset = circumference - (pct / 100) * circumference;
+    document.getElementById('circleProgress').style.strokeDashoffset = offset;
+
+    // Update bar
+    document.getElementById('barFill').style.width = `${pct}%`;
+
+    // Update info
+    document.getElementById('elapsed').textContent = formatDuration(elapsed);
+    document.getElementById('remaining').textContent = formatDuration(remaining);
+    document.getElementById('nextReset').textContent = formatDate(nextReset);
+
+    // Color coding & status
+    const card = document.getElementById('progressCard');
+    const badge = document.getElementById('statusBadge');
+    const statusText = document.getElementById('statusText');
+
+    card.classList.remove('progress-green', 'progress-yellow', 'progress-red');
+    badge.classList.remove('status-early', 'status-mid', 'status-late');
+
+    if (pct < 40) {
+      card.classList.add('progress-green');
+      badge.classList.add('status-early');
+      statusText.textContent = 'Plenty of time';
+    } else if (pct < 75) {
+      card.classList.add('progress-yellow');
+      badge.classList.add('status-mid');
+      statusText.textContent = 'Past halfway';
+    } else {
+      card.classList.add('progress-red');
+      badge.classList.add('status-late');
+      statusText.textContent = pct >= 95 ? 'Almost reset!' : 'Running low';
+    }
+  }
+
+  // Init
+  function init() {
+    // Load theme
+    const savedTheme = localStorage.getItem('claude-reset-theme');
+    if (savedTheme) {
+      theme = savedTheme;
+      document.documentElement.setAttribute('data-theme', theme);
+      document.getElementById('btnTheme').textContent = theme === 'dark' ? '☀ Light' : '🌙 Dark';
+    }
+
+    // Load view
+    const savedView = localStorage.getItem('claude-reset-view');
+    if (savedView) {
+      setView(savedView);
+    }
+
+    // Load config or show setup
+    if (loadConfig()) {
+      hideSetup();
+      update();
+    } else {
+      showSetup();
+    }
+
+    // Update every 10 seconds
+    setInterval(update, 10000);
+  }
+
+  init();
+</script>
+</body>
+</html>
